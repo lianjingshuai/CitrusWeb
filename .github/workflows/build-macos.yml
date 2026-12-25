@@ -1,0 +1,62 @@
+name: Build macOS App
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: "stable"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS app
+        run: flutter build macos --release
+
+      - name: Package app
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent CitrusWeb.app Citrus-Web-1.0.0-macos.zip
+          hdiutil create -volname "Citrus Web" -srcfolder CitrusWeb.app -ov -format UDZO Citrus-Web-1.0.0-macos.dmg
+          ls -lh
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: citrus-web-macos
+          path: |
+            build/macos/Build/Products/Release/Citrus-Web-1.0.0-macos.zip
+            build/macos/Build/Products/Release/Citrus-Web-1.0.0-macos.dmg
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/macos/Build/Products/Release/Citrus-Web-1.0.0-macos.zip
+            build/macos/Build/Products/Release/Citrus-Web-1.0.0-macos.dmg
+          body: |
+            ## Citrus Web 1.0.0 (macOS)
+
+            macOS 桌面 WebView 浏览器：多标签、收藏夹、窗口透明度、窗口置顶、鼠标穿透、Command+L 临时隐藏窗口。
+
+            - `Citrus-Web-1.0.0-macos.dmg`：推荐安装包
+            - `Citrus-Web-1.0.0-macos.zip`：解压后得到 `CitrusWeb.app`
+
+            > 未签名构建：首次打开如提示无法验证开发者，请在「系统设置 → 隐私与安全性」中允许，或右键应用选择「打开」。
